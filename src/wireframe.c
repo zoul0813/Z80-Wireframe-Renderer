@@ -22,6 +22,7 @@
 #include <keyboard.h>
 #include <zos_keyboard.h>
 #include "wireframe.h"
+#include "shapes/shapes.h"
 
 #define SCREEN_WIDTH 256
 #define SCREEN_HEIGHT 240
@@ -45,7 +46,8 @@ static inline void map_vram(uint8_t page) //Page is relative to tileset memory
     mmu_page2 = (VID_MEM_TILESET_ADDR >> 14) + page;
 }
 
-void screen_write(uint8_t x, uint8_t y, uint8_t color)
+uint8_t color = 10;
+void screen_write(uint8_t x, uint8_t y)
 {
     uint8_t page = y >> 6;                 // Bitshift is cheaper than *255
     uint16_t offset = ((y & 0x3F) << 8) | x;
@@ -69,7 +71,7 @@ void draw_line(line_t *line)
         uint8_t px = (uint8_t)line->sa.x + (int)xoffset;
         uint8_t py = (uint8_t)line->sa.y + (int)yoffset;
         if (py >= 0 && py < SCREEN_HEIGHT) {
-            screen_write(px, py, 10);
+            screen_write(px, py);
         }
 
         if (line->sa.y == line->sb.y && line->sa.x == line->sb.x)
@@ -104,10 +106,13 @@ void clear_screen(void)
 
 
 kb_keys_t key;
+uint8_t shape_id = 0;
 int main(void)
 {
     gfx_error err = gfx_initialize(ZVB_CTRL_VID_MODE_BITMAP_256_MODE, &vctx);
     kb_mode_non_block_raw();
+
+    set_shape(shapes[shape_id]);
 
     while (1) {
         gfx_wait_vblank(&vctx);
@@ -124,6 +129,19 @@ int main(void)
             case KB_DOWN_ARROW: yoffset+=SPEED;
             case KB_KEY_Z: angle_step++; break;
             case KB_KEY_A: angle_step--; break;
+            case KB_KEY_Q: {
+                color--;
+                color &= 0x0F;
+            } break;
+            case KB_KEY_W: {
+                color++;
+                color &= 0x0F;
+            } break;
+            case KB_KEY_SPACE: {
+                shape_id++;
+                if(shape_id >= shapes_len) shape_id = 0;
+                set_shape(shapes[shape_id]);
+            } break;
         }
 
     } //Mainloop

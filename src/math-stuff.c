@@ -18,33 +18,21 @@
 
 
 #include <stdint.h>
+#include <stddef.h>
 #include "wireframe.h"
 
-/*-----------Cube Modell Data----------------------------------------*/
-const Vec3 vs[] = {
-    //top
-    { 0,    256,  0  }, // 0
-    // bottom
-    {-255, -256, -256},// rear left
-    { 255, -256, -256},// rear right
-    {-255, -256,  256},// front left
-    { 255, -256,  256} // front right
-};
-//The pipeline will first calculate the possition of the points, and then draw the lines
-Point2i vs_buffer[sizeof(vs)/sizeof(vs[0])];
+static const Shape *shape = NULL;
 
-const uint16_t vs_count = sizeof(vs)/sizeof(vs[0]);
+void set_shape(const Shape *s) {
+    shape = s;
+}
 
-const uint8_t face0[] = {1,2,0}; // rear
-const uint8_t face1[] = {3,4,0}; // front
-const uint8_t face2[] = {1,2,4,3}; // bottom
+const Shape *get_shape(void) {
+    return shape;
+}
 
-const uint8_t * const fs[] = {
-    face0, face1, face2
-};
+Point2i vs_buffer[MAX_VERTS];
 
-const uint8_t fs_len[] = {3,3,4};
-const uint16_t fs_count = 3;
 /* --- Fixed-point helpers ------------------------------------------------ */
 
 /* Fixed multiply: (a*b)>>FP_SHIFT */
@@ -56,10 +44,6 @@ static inline q8_8_t fdiv(q8_8_t a, q8_8_t b) {
     if (b == 0) return (a >= 0) ? INT16_MAX : INT16_MIN;
     return (q8_8_t)(((q32_t)a << FP_SHIFT) / (q32_t)b);
 }
-
-/* --- State --------------------------------------------------------------- */
-
-
 
 // static const uint8_t ANGLE_STEP = 4u;
 
@@ -163,9 +147,9 @@ void frame(void) {
     angle = (uint8_t)(angle + angle_step);
 
     //First: Calculate the Position of each vertex
-    for (uint16_t i = 0; i < vs_count; i++) {
+    for (uint16_t i = 0; i < shape->vs_count; i++) {
         Vec3 va;
-        va = vs[i]; //The Vertexes 3D data
+        va = shape->vs[i]; //The Vertexes 3D data
         Vec3 ra, pa;
         Point2i sa;
         rotate_xz_out(angle, &va, &ra); //Rotate
@@ -176,9 +160,9 @@ void frame(void) {
         vs_buffer[i] = sa; //The Vertexes 2D data
     }
     // For each face, draw its edges
-    for (uint16_t fi = 0; fi < fs_count; ++fi) {
-        const uint8_t *face = fs[fi];
-        uint8_t len = fs_len[fi];
+    for (uint16_t fi = 0; fi < shape->fs_count; ++fi) {
+        const uint8_t *face = shape->fs[fi];
+        uint8_t len = shape->fs_len[fi];
         //if (len < 2) continue; //I give a shit on error handeling hehe
         for (uint8_t i = 0; i < len; ++i) {
             uint8_t idx_a = face[i];

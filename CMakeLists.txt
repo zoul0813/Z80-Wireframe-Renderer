@@ -21,6 +21,9 @@ project(${target_name} C ASM)
 add_executable(${target_name}
     src/wireframe.c
     src/math-stuff.c
+    src/shapes/cube.c
+    src/shapes/pyramid.c
+    src/shapes/dual-cube.c
 )
 
 zos_use(zvb)
