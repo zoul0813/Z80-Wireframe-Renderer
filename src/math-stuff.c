@@ -19,6 +19,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "graphics.h"
 #include "wireframe.h"
 
 static const Shape *shape = NULL;
