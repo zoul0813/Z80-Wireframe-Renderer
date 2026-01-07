@@ -20,11 +20,13 @@
 #include <zvb_gfx.h>
 #include <zvb_dma.h>
 #include <keyboard.h>
-#include "math-stuff.h"
+#include <zos_keyboard.h>
+#include "wireframe.h"
 
 #define SCREEN_WIDTH 256
 #define SCREEN_HEIGHT 240
 #define PAGE_SIZE (16u * 1024u)
+#define SPEED 8
 
 uint8_t current_page2;
 __sfr __at(0xF2) mmu_page2;
@@ -33,13 +35,17 @@ uint8_t __at(0x8000) SCREEN[PAGE_SIZE];
 static inline int abs(int v) { return v < 0 ? -v : v; } //How said  i don't have abs?
 gfx_context vctx;
 
+q8_8_t dz = I2F(3);   // initial translate in z (1.0)
+int8_t angle = 0;    // 0-255 full circle
+int8_t angle_step = 4;
+
 static inline void map_vram(uint8_t page) //Page is relative to tileset memory
 {
     current_page2 = page;
     mmu_page2 = (VID_MEM_TILESET_ADDR >> 14) + page;
 }
 
-void screen_write(int x, int y, uint8_t color)
+void screen_write(uint8_t x, uint8_t y, uint8_t color)
 {
     uint8_t page = y >> 6;                 // Bitshift is cheaper than *255
     uint16_t offset = ((y & 0x3F) << 8) | x;
@@ -47,6 +53,7 @@ void screen_write(int x, int y, uint8_t color)
     SCREEN[offset] = color;
 }
 
+int8_t xoffset = 0, yoffset = 0;
 void draw_line(line_t *line)
 {
     int dx, dy, sx, sy, err, e2;
@@ -58,7 +65,13 @@ void draw_line(line_t *line)
     err = dx - dy;
 
     while (1) {
-        screen_write(line->sa.x, line->sa.y, 10); //Change color here
+
+        uint8_t px = (uint8_t)line->sa.x + (int)xoffset;
+        uint8_t py = (uint8_t)line->sa.y + (int)yoffset;
+        if (py >= 0 && py < SCREEN_HEIGHT) {
+            screen_write(px, py, 10);
+        }
+
         if (line->sa.y == line->sb.y && line->sa.x == line->sb.x)
             break;
         e2 = err << 1;
@@ -98,11 +111,20 @@ int main(void)
 
     while (1) {
         gfx_wait_vblank(&vctx);
+        clear_screen();
         frame();
         gfx_wait_end_vblank(&vctx);
 
         key = getkey();
-        if(key == KB_ESC) goto quit;
+        switch(key) {
+            case KB_ESC: goto quit;
+            case KB_LEFT_ARROW: xoffset-=SPEED; break;
+            case KB_RIGHT_ARROW: xoffset+=SPEED; break;
+            case KB_UP_ARROW: yoffset-=SPEED; break;
+            case KB_DOWN_ARROW: yoffset+=SPEED;
+            case KB_KEY_Z: angle_step++; break;
+            case KB_KEY_A: angle_step--; break;
+        }
 
     } //Mainloop
 quit:

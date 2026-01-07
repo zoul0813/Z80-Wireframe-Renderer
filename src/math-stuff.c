@@ -18,23 +18,7 @@
 
 
 #include <stdint.h>
-#include "math-stuff.h"
-/* --- Config / types ----------------------------------------------------- */
-//Screen
-#define SCREEN_WIDTH 256
-#define SCREEN_HEIGHT 240
-
-void clear_screen(void);
-void draw_line(line_t* line);
-
-#define FP_SHIFT 8
-#define FP_ONE   (1 << FP_SHIFT)   //256
-
-// Convert integer to fixed
-#define I2F(i) ((q8_8_t)((i) << FP_SHIFT))
-// Convert fixed to integer (floor)
-#define F2I(f) ((int16_t)((f) >> FP_SHIFT))
-
+#include "wireframe.h"
 
 /*-----------Cube Modell Data----------------------------------------*/
 const Vec3 vs[] = {
@@ -75,10 +59,9 @@ static inline q8_8_t fdiv(q8_8_t a, q8_8_t b) {
 
 /* --- State --------------------------------------------------------------- */
 
-static q8_8_t dz = I2F(3);   // initial translate in z (1.0)
-static uint8_t angle = 0;    // 0-255 full circle
 
-static const uint8_t ANGLE_STEP = 4u;
+
+// static const uint8_t ANGLE_STEP = 4u;
 
 static const q8_8_t sin_lut[256] = {
        0,   6,  13,  19,  25,  31,  38,  44,  50,  56,  62,  68,  74,  80,  86,  92,
@@ -177,7 +160,7 @@ line_t line = { .sa = { 0 }, .sb = { 0 } };
 
 void frame(void) {
     // increment angle
-    angle = (uint8_t)(angle + ANGLE_STEP);
+    angle = (uint8_t)(angle + angle_step);
 
     //First: Calculate the Position of each vertex
     for (uint16_t i = 0; i < vs_count; i++) {
@@ -192,7 +175,6 @@ void frame(void) {
         screen_point_out(&pa, &sa);     //-1->1 to 0-255 cordinates
         vs_buffer[i] = sa; //The Vertexes 2D data
     }
-    clear_screen();
     // For each face, draw its edges
     for (uint16_t fi = 0; fi < fs_count; ++fi) {
         const uint8_t *face = fs[fi];
